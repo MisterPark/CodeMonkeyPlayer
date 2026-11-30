@@ -1,5 +1,5 @@
 ﻿<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
-  <Package Name="CodeMonkey Player" Manufacturer="MisterPark" Version="1.1.4"
+  <Package Name="CodeMonkey Player" Manufacturer="MisterPark" Version="1.2.4"
            UpgradeCode="7EAD4850-3CC9-40E1-991B-1192AFCA2479" Scope="perMachine" Language="1033">
     <MajorUpgrade DowngradeErrorMessage="A newer version of CodeMonkey Player is already installed." />
     <MediaTemplate EmbedCab="yes" />
@@ -18,6 +18,13 @@
         <Component Id="PlayerExecutable" Guid="*">
           <File Id="PlayerExe" Source="$(var.PayloadDir)\CodeMonkeyPlayer.exe" KeyPath="yes" />
         </Component>
+        <Directory Id="MetadataFolder" Name="Metadata">
+          <Component Id="MetadataDirectory" Guid="C0496B9B-0580-426F-B54A-58D3E4039D69" Permanent="yes">
+            <CreateFolder>
+              <PermissionEx Sddl="D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1301bf;;;BU)" />
+            </CreateFolder>
+          </Component>
+        </Directory>
         <Component Id="PlayerConfiguration" Guid="*"><File Source="$(var.PayloadDir)\CodeMonkeyPlayer.exe.config" /></Component>
         <Component Id="MpvEngine" Guid="*"><File Source="$(var.PayloadDir)\libmpv-2.dll" /></Component>
         <Component Id="MpvNotices" Guid="*"><File Source="$(var.PayloadDir)\THIRD-PARTY-NOTICES.txt" /></Component>
@@ -46,6 +53,7 @@
     </StandardDirectory>
     <Feature Id="Player" Title="CodeMonkey Player" Level="1">
       <ComponentRef Id="PlayerExecutable" /><ComponentRef Id="PlayerConfiguration" />
+      <ComponentRef Id="MetadataDirectory" />
       <ComponentRef Id="MpvEngine" /><ComponentRef Id="MpvNotices" /><ComponentRef Id="MpvLicense" />
       <ComponentRef Id="StartMenuShortcut" /><ComponentRef Id="DesktopShortcut" />
       <ComponentRef Id="InstallationDefaults" /><ComponentRef Id="VideoAssociations" />

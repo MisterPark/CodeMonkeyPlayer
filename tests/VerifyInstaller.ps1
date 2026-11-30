@@ -15,6 +15,10 @@ function Rows([string]$query) {
     return $results
 }
 try {
+    $metadataAcl=@(Rows 'SELECT `SDDLText` FROM `MsiLockPermissionsEx` WHERE `LockObject` = ''MetadataFolder''')
+    if ($metadataAcl.Count -ne 1 -or $metadataAcl[0] -notmatch '0x1301bf;;;BU') { throw 'Metadata directory write permission is missing.' }
+    $metadataAttributes=@(Rows 'SELECT `Attributes` FROM `Component` WHERE `Component` = ''MetadataDirectory''')
+    if ($metadataAttributes.Count -ne 1 -or (([int]$metadataAttributes[0]) -band 16) -eq 0) { throw 'Metadata directory must survive uninstall.' }
     $files=@(Rows 'SELECT `FileName` FROM `File`')
     foreach($expected in @('CodeMonkeyPlayer.exe','CodeMonkeyPlayer.exe.config','libmpv-2.dll','THIRD-PARTY-NOTICES.txt','COPYING-mpv.txt')) {
         if (!($files | Where-Object { ($_ -split '\|')[-1] -eq $expected })) { throw "Missing payload: $expected" }

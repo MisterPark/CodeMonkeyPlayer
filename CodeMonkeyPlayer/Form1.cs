@@ -10,6 +10,32 @@ namespace CodeMonkeyPlayer
     public partial class Form1 : Form
     {
         private readonly UiText uiText = new UiText();
+        private readonly MetadataStore metadataStore = new MetadataStore(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Metadata"));
+        private LibraryPanel library;
+        private bool sidebarExpanded = true;
+        private readonly Button sidebarToggle = new Button { Dock = DockStyle.Right, Width = 26, FlatStyle = FlatStyle.Flat, TabStop = true };
+        private bool watchRecorded;
+        private readonly Label metadataSummary = new Label { Dock = DockStyle.Bottom, Height = 65, AutoEllipsis = true };
+        private void ToggleSidebar()
+        {
+            sidebarExpanded = !sidebarExpanded;
+            sidebar.Visible = sidebarExpanded;
+            sidebarToggle.Text = sidebarExpanded ? "›" : "‹";
+            sidebarToggle.AccessibleName = sidebarExpanded ? "우측 패널 숨기기 (F9)" : "우측 패널 표시 (F9)";
+            toolTips.SetToolTip(sidebarToggle, sidebarToggle.AccessibleName);
+        }
+        private void RecordViewing()
+        {
+            if (watchRecorded || video.State != PlaybackState.Playing || video.Position <= 0 || !MetadataStore.IsVideo(video.MediaPath)) return;
+            watchRecorded = true;
+            try
+            {
+                var value = metadataStore.RecordWatch(video.MediaPath, DateTime.UtcNow);
+                metadataSummary.Text = value.Name + "\n점수 " + value.Score + " · 재생 " + value.PlayCount + "회";
+                if (library != null && !library.IsDisposed) library.PlaybackRecorded(video.MediaPath);
+            }
+            catch (Exception ex) { metadataSummary.Text = "메타데이터 저장 실패: " + ex.Message; }
+        }
         internal Action ShutdownStarted;
         private string initialLanguage = "ko";
         private readonly ComboBox languageSelector = new ComboBox();
@@ -93,6 +119,7 @@ namespace CodeMonkeyPlayer
             {
                 UpdateTransportVisibility();
                 UpdatePlayback();
+                RecordViewing();
             };
             Shown += (s, e) =>
             {
@@ -115,6 +142,10 @@ namespace CodeMonkeyPlayer
             };
             FormClosing += (s, e) =>
             {
+                if (library != null && !library.IsDisposed)
+                {
+                    if (!library.SaveEdits()) { e.Cancel = true; return; }
+                }
                 SavePreferences();
                 ShutdownStarted?.Invoke(); // Arm before any native codec/OLE teardown can block.
                 generation++;
@@ -245,8 +276,8 @@ namespace CodeMonkeyPlayer
             bar1.Visible = false;
             video.Dock = DockStyle.Fill;
             sidebar.Dock = DockStyle.Right;
-            sidebar.Width = 240;
-            sidebar.Padding = new Padding(12);
+            sidebar.Width = 400;
+            sidebar.Padding = new Padding(4);
             sidebar.BackColor = Color.FromArgb(31, 34, 42);
             playlistHeading.Text = T("재생 목록");
             playlistHeading.Dock = DockStyle.Top;
@@ -270,6 +301,7 @@ namespace CodeMonkeyPlayer
             sidebar.Controls.Add(playlist);
             sidebar.Controls.Add(playlistHeading);
             sidebar.Controls.Add(listActions);
+            sidebar.Controls.Add(metadataSummary);
             transport.Dock = DockStyle.Bottom;
             transport.Height = 94;
             transport.Padding = new Padding(12, 0, 12, 6);
@@ -386,6 +418,23 @@ namespace CodeMonkeyPlayer
 
             transport.Controls.Add(seek);
             Controls.Add(sidebar);
+            library = new LibraryPanel(metadataStore, file => AddFiles(new[] { file }));
+            library.MetadataSaved += value =>
+            {
+                if (string.Equals(value.FilePath, video.MediaPath, StringComparison.OrdinalIgnoreCase))
+                    metadataSummary.Text = value.Name + "\n점수 " + value.Score + " · 재생 " + value.PlayCount + "회";
+            };
+            foreach (var child in sidebar.Controls.Cast<Control>().ToArray()) library.PlaylistPage.Controls.Add(child);
+            sidebar.Controls.Add(library);
+            playlist.SelectedIndexChanged += (s, e) => { if (playlist.SelectedItem is MediaItem selected) library.ShowVideo(selected.Path); };
+            sidebarToggle.ForeColor = ForeColor;
+            sidebarToggle.BackColor = sidebar.BackColor;
+            sidebarToggle.Text = "›";
+            sidebarToggle.AccessibleName = "우측 패널 숨기기 (F9)";
+            toolTips.SetToolTip(sidebarToggle, sidebarToggle.AccessibleName);
+            sidebarToggle.Click += (s, e) => ToggleSidebar();
+            Controls.Add(sidebarToggle);
+            Controls.SetChildIndex(sidebarToggle, Controls.GetChildIndex(sidebar));
             Controls.Add(transport);
             video.BringToFront();
             ApplyLanguage(uiText.Language);
@@ -547,6 +596,8 @@ namespace CodeMonkeyPlayer
             Text = item + " — CodeMonkey Player";
             SetStatus("여는 중: {0}", item.ToString());
             video.Load(item.Path);
+            watchRecorded = false;
+            metadataSummary.Text = "";
             video.Play();
         }
 
@@ -694,6 +745,7 @@ namespace CodeMonkeyPlayer
                 FormBorderStyle = FormBorderStyle.None;
                 Bounds = Screen.FromControl(this).Bounds;
                 sidebar.Visible = false;
+                sidebarToggle.Visible = false;
                 transport.Visible = false;
             }
             else
@@ -701,7 +753,8 @@ namespace CodeMonkeyPlayer
                 FormBorderStyle = FormBorderStyle.Sizable;
                 Bounds = restoredBounds;
                 WindowState = restoredState;
-                sidebar.Visible = true;
+                sidebar.Visible = sidebarExpanded;
+                sidebarToggle.Visible = true;
                 transport.Visible = true;
             }
             fullscreen = !fullscreen;
@@ -726,6 +779,10 @@ namespace CodeMonkeyPlayer
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
+            if (keyData == Keys.F9) { ToggleSidebar(); return true; }
+            // Let text editing and folder navigation receive Space, arrows, M and Delete.
+            if (library != null && library.ContainsFocus && library.Tabs.SelectedTab != library.PlaylistPage)
+                return base.ProcessCmdKey(ref msg, keyData);
             if (languageSelector.ContainsFocus) return base.ProcessCmdKey(ref msg, keyData);
             return HandleShortcut(keyData) || base.ProcessCmdKey(ref msg, keyData);
         }
@@ -734,6 +791,7 @@ namespace CodeMonkeyPlayer
         {
             switch (key)
             {
+                case Keys.F9: ToggleSidebar(); return true;
                 case Keys.Control | Keys.O: OpenFiles(); return true;
                 case Keys.Space: TogglePlayback(); return true;
                 case Keys.Oemcomma: StepFrame(-1); return true;

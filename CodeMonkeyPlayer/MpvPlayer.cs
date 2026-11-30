@@ -94,7 +94,7 @@ namespace CodeMonkeyPlayer
                     Check(mpv_observe_property(context, 0, name, 1));
                 Execute(new[] { "keybind", "MBTN_LEFT", "script-message cmp-click" });
                 Execute(new[] { "keybind", "MBTN_LEFT_DBL", "script-message cmp-double" });
-                foreach (string key in new[] { "SPACE", "LEFT", "RIGHT", "UP", "DOWN", "m", "PGUP", "PGDWN", "F11", "ESC", ",", ".", "Ctrl+o" })
+                foreach (string key in new[] { "SPACE", "LEFT", "RIGHT", "UP", "DOWN", "m", "PGUP", "PGDWN", "F9", "F11", "ESC", ",", ".", "Ctrl+o" })
                     Execute(new[] { "keybind", key, "script-message cmp-key " + key });
                 while (!shuttingDown)
                 {
@@ -134,7 +134,7 @@ namespace CodeMonkeyPlayer
         }
         private static Keys MapKey(string key)
         {
-            switch (key) { case "SPACE": return Keys.Space; case "LEFT": return Keys.Left; case "RIGHT": return Keys.Right; case "UP": return Keys.Up; case "DOWN": return Keys.Down; case "m": return Keys.M; case "PGUP": return Keys.PageUp; case "PGDWN": return Keys.PageDown; case "F11": return Keys.F11; case "ESC": return Keys.Escape; case ",": return Keys.Oemcomma; case ".": return Keys.OemPeriod; case "Ctrl+o": return Keys.Control | Keys.O; default: return Keys.None; }
+            switch (key) { case "SPACE": return Keys.Space; case "LEFT": return Keys.Left; case "RIGHT": return Keys.Right; case "UP": return Keys.Up; case "DOWN": return Keys.Down; case "m": return Keys.M; case "PGUP": return Keys.PageUp; case "PGDWN": return Keys.PageDown; case "F9": return Keys.F9; case "F11": return Keys.F11; case "ESC": return Keys.Escape; case ",": return Keys.Oemcomma; case ".": return Keys.OemPeriod; case "Ctrl+o": return Keys.Control | Keys.O; default: return Keys.None; }
         }
         private void PropertyChanged(string name, string value)
         {
